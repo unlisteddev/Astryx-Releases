@@ -1,0 +1,23 @@
+name: Publish Astryx 26.2 Fabric 0.3.1
+on:
+  push:
+    branches: ['publish/fabric-26.2-0.3.1']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish the tested client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat dist/*.part > Astryx-Fabric-26.2-0.3.1.jar
+          echo '753e807c758053d839a2c944eb6443acf22ef8b179d2603d97cba72be01aef15  Astryx-Fabric-26.2-0.3.1.jar' | sha256sum -c -
+          unzip -tq Astryx-Fabric-26.2-0.3.1.jar
+          gh release create client-fabric-26.2-0.3.1 Astryx-Fabric-26.2-0.3.1.jar --target cace9f5352ceb771fe3918ee711f378b1d63bb5a --latest=false --title 'Astryx Fabric 26.2 • 0.3.1' --notes 'Astryx for Minecraft 26.2 with Fabric Loader 0.20.1 and Java 25. Includes Fabric API 0.161.2+26.2, the 75-module catalog, HUD editor, wardrobe, profiles, and custom menus. Select Astryx Fabric 26.2 in the launcher after the catalog refresh.'
