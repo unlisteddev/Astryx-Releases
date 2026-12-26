@@ -1,0 +1,36 @@
+name: Publish native menu builds
+on:
+  push:
+    branches: ['publish/native-menus-032']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.67/AstryxCore-0.1.67.jar","e91635c96676de065d83e74a339a790cdf10541abbf2f317028675b58f49fa36","AstryxCore-0.1.68.jar","89f07ded5f789c1f9e8aec2fe5e8a38e4208fe5701eecebc7fecaadd093327f0"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.49/Astryx-Forge-1.12.2-0.1.49.jar","95dde46af4d4a875c16d240d035c466fa58a2ae87d67bcfd8d5e89df1a7f479f","Astryx-Forge-1.12.2-0.1.50.jar","4fb7b2dc2173e88e17eff4d809c3fcc49317b1f20865a77edee0f8115fb57f72"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.40/Astryx-Forge-1.21.11-0.1.40.jar","4eca8e992b7c4be792129ea1cb5510cb9262fde2871dd118e563ab7a84123d2e","Astryx-Forge-1.21.11-0.1.41.jar","26197039a0edee71cc0bb454a74ba8e72287aa083da709f63184e6806ff67dac"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.1/Astryx-Fabric-26.2-0.3.1.jar","753e807c758053d839a2c944eb6443acf22ef8b179d2603d97cba72be01aef15","Astryx-Fabric-26.2-0.3.2.jar","836d5a70815c2f6f05ce8441fe8efc8f35d2bf7caf5625488bc53913b7ce58b6"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified clients
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create client-1.8.9-0.1.68 AstryxCore-0.1.68.jar --target 9f3c5020686a0305bcd924e30905ae931249f48d --latest=false --title "Astryx Forge 1.8.9 v0.1.68" --notes "Restores native Options and submenus, removes Astryx Mods menu customizations and improves Discord IPC handling."
+          gh release create client-1.12.2-0.1.50 Astryx-Forge-1.12.2-0.1.50.jar --target 9f3c5020686a0305bcd924e30905ae931249f48d --latest=false --title "Astryx Forge 1.12.2 v0.1.50" --notes "Restores native Options and submenus, removes Astryx Mods menu customizations and improves Discord IPC handling."
+          gh release create client-1.21.11-0.1.41 Astryx-Forge-1.21.11-0.1.41.jar --target 9f3c5020686a0305bcd924e30905ae931249f48d --latest=false --title "Astryx Forge 1.21.11 v0.1.41" --notes "Restores native Options and submenus, removes Astryx Mods menu customizations and improves Discord IPC handling."
+          gh release create client-fabric-26.2-0.3.2 Astryx-Fabric-26.2-0.3.2.jar --target 9f3c5020686a0305bcd924e30905ae931249f48d --latest=false --title "Astryx Fabric 26.2 v0.3.2" --notes "Restores native Options and submenus, removes Astryx Mods menu customizations and improves Discord IPC handling. Fixes the profile-switch crash and multiplayer list rendering."
