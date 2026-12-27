@@ -1,0 +1,11 @@
+{
+  "body": "Astryx 0.2.16\n\nRestores edge and corner resizing, adds installed instance discovery, Discord connection status and updater fallback. Includes a Windows allocator change for 26.2 world loading.",
+  "assets": [
+    {
+      "name": "AstryxClient.exe",
+      "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
+      "size": 120812977,
+      "digest": "sha256:9e69671fe8e7f281e1098ab2712b8cb87acb850ec0caf2a8ab15dc581d765a11"
+    }
+  ]
+}
