@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.16\n\nRestores edge and corner resizing, adds installed instance discovery, Discord connection status and updater fallback. Includes a Windows allocator change for 26.2 world loading.",
+  "body": "Astryx 0.2.17\n\nCreate and switch isolated instances from Mods. Discover Lunar profiles, installed modpacks and local archives. Import packs across versions. Updated resize frame.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 120812977,
-      "digest": "sha256:9e69671fe8e7f281e1098ab2712b8cb87acb850ec0caf2a8ab15dc581d765a11"
+      "size": 120820657,
+      "digest": "sha256:53992b0f63287267dab9fb052eb029501cadf86eacbad478ae215a18d235f568"
     }
   ]
 }
