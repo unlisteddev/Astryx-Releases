@@ -1,0 +1,33 @@
+name: Publish Astryx Fabric 26.2 v0.3.8
+on:
+  push:
+    branches: ['publish/lobby-038']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the client binary
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for version, url, before, filename, after in [["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.7/Astryx-Fabric-26.2-0.3.7.jar","3f54e8e1590d0b7beef8121ce88785a701d8fd0d667fea9f99095cfced4f1b49","Astryx-Fabric-26.2-0.3.8.jar","b2d1047ec5f6ca5a94d3f740f1b388b0f4dc2b429af1e455bcb02397cd65aa0e"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Publish client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create client-fabric-26.2-0.3.8 Astryx-Fabric-26.2-0.3.8.jar --target 5ab52b0422fc310ae426e55f21d801acf83f4b32 --latest=false --title "Astryx Fabric 26.2 v0.3.8" --notes "Animated party lobby with overhead Minecraft nametags and click-to-wave gestures. Updated module navigation, social views, wardrobe, accounts, notifications, pause menu and layout editor."
