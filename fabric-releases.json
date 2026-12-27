@@ -4,7 +4,7 @@
     "name": "Astryx Fabric 26.2",
     "minecraftVersion": "26.2",
     "forgeProfile": "fabric-loader-0.20.1-26.2",
-    "coreJarUrl": "https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.10/Astryx-Fabric-26.2-0.3.10.jar",
-    "coreJarSha256": "B012DF8BB792CC70B5FC527BFAE740E44F9B268748D64D31DC7D6206142DA71E"
+    "coreJarUrl": "https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.11/Astryx-Fabric-26.2-0.3.11.jar",
+    "coreJarSha256": "955B0379E72D7BF3D1EF9CB2ACC863F265DF7923B534970A56EE51C4384D27FE"
   }
 ]
