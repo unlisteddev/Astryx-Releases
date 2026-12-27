@@ -1,0 +1,36 @@
+name: Publish Astryx pack browser and match updates
+on:
+  push:
+    branches: ['publish/packs-teams-033']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.68/AstryxCore-0.1.68.jar","89f07ded5f789c1f9e8aec2fe5e8a38e4208fe5701eecebc7fecaadd093327f0","AstryxCore-0.1.69.jar","725abb2b03932447a5be33274d88d4caba4ee8dfc50597bed68a789c2dd4716d"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.50/Astryx-Forge-1.12.2-0.1.50.jar","4fb7b2dc2173e88e17eff4d809c3fcc49317b1f20865a77edee0f8115fb57f72","Astryx-Forge-1.12.2-0.1.51.jar","a242583e4e41c8f009c4d022931b3013b4ec7d464a077478f03c87441904538b"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.41/Astryx-Forge-1.21.11-0.1.41.jar","26197039a0edee71cc0bb454a74ba8e72287aa083da709f63184e6806ff67dac","Astryx-Forge-1.21.11-0.1.42.jar","5c80eb78eb7bd5f752b7770e4a5a52636d1f049e17cbf68337fcc5188ae2c68a"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.2/Astryx-Fabric-26.2-0.3.2.jar","836d5a70815c2f6f05ce8441fe8efc8f35d2bf7caf5625488bc53913b7ce58b6","Astryx-Fabric-26.2-0.3.3.jar","13f032af22492ad644e6ab45f8c8cdc0c7deb78be1b1c2c4378f598f2a10c57a"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified clients
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create client-1.8.9-0.1.69 AstryxCore-0.1.69.jar --target 87d2401172d570d0cffcab1397609d1d65ed4a98 --latest=false --title "Astryx Forge 1.8.9 v0.1.69" --notes "Restores resource pack previews and search while retaining native Options. Updates client styling, multiplayer sizing, team recognition, lobby filtering, movement checks, friend and party requests, and cosmetic refreshes. Detection alerts are estimates."
+          gh release create client-1.12.2-0.1.51 Astryx-Forge-1.12.2-0.1.51.jar --target 87d2401172d570d0cffcab1397609d1d65ed4a98 --latest=false --title "Astryx Forge 1.12.2 v0.1.51" --notes "Restores resource pack previews and search while retaining native Options. Updates client styling, multiplayer sizing, team recognition, lobby filtering, movement checks, friend and party requests, and cosmetic refreshes. Detection alerts are estimates."
+          gh release create client-1.21.11-0.1.42 Astryx-Forge-1.21.11-0.1.42.jar --target 87d2401172d570d0cffcab1397609d1d65ed4a98 --latest=false --title "Astryx Forge 1.21.11 v0.1.42" --notes "Restores resource pack previews and search while retaining native Options. Updates client styling, multiplayer sizing, team recognition, lobby filtering, movement checks, friend and party requests, and cosmetic refreshes. Detection alerts are estimates."
+          gh release create client-fabric-26.2-0.3.3 Astryx-Fabric-26.2-0.3.3.jar --target 87d2401172d570d0cffcab1397609d1d65ed4a98 --latest=false --title "Astryx Fabric 26.2 v0.3.3" --notes "Restores resource pack previews and search while retaining native Options. Updates client styling, multiplayer sizing, team recognition, lobby filtering, movement checks, friend and party requests, and cosmetic refreshes. Detection alerts are estimates."
