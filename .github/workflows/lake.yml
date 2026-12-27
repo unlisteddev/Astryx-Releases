@@ -1,0 +1,51 @@
+name: Publish Astryx 0.2.17 and four client updates
+on:
+  push:
+    branches: ['publish/launcher-0217-clients']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.71/AstryxCore-0.1.71.jar","ae0a63ea4e0fe401cd5e6a3e4dfd3e1212bff60b91389c347d5d5fbe46092f15","AstryxCore-0.1.72.jar","ddb8f16739a25a12fdba51f0ca8627ca78dc01553469fadf14e01500ddd28a9d"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.53/Astryx-Forge-1.12.2-0.1.53.jar","bc8364deee7496bd62feb379dfde4376d297129569696ca9429994f5578c7511","Astryx-Forge-1.12.2-0.1.54.jar","270fca0eff90ccf639782155e3c572e0d0356b067642dc0cb34405a97df9e454"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.44/Astryx-Forge-1.21.11-0.1.44.jar","a7f2ce99bb35bc25e969133f76fd787fd980c1046dd66887d615c6470fdd3e7a","Astryx-Forge-1.21.11-0.1.45.jar","6269ffed010e389176ae63de3753cc7445678fc792cc653c7842b8dd08d8a02c"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.6/Astryx-Fabric-26.2-0.3.6.jar","1e5e7048890156920ef7c56fb088d5fd53c7adfab15033dc1ebec63a81addf43","Astryx-Fabric-26.2-0.3.7.jar","3f54e8e1590d0b7beef8121ce88785a701d8fd0d667fea9f99095cfced4f1b49"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+          launcher = bytearray(subprocess.check_output(["curl", "-fsSL", "--retry", "3", "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe"]))
+          if hashlib.sha256(launcher).hexdigest() != "9e69671fe8e7f281e1098ab2712b8cb87acb850ec0caf2a8ab15dc581d765a11": raise ValueError("previous launcher")
+          del launcher[120144698:]
+          struct.pack_into("<q",launcher,8362352,120804864)
+          struct.pack_into("<IIII",launcher,10064628,2,17<<16,2,17<<16)
+          for offset in [10064960,10065260,10065396]:
+              launcher[offset:offset+12]="0.2.17".encode("utf-16le")
+          launcher.extend(gzip.decompress(pathlib.Path("dist/launcher.gz").read_bytes()))
+          if hashlib.sha256(launcher).hexdigest() != "53992b0f63287267dab9fb052eb029501cadf86eacbad478ae215a18d235f568": raise ValueError("launcher")
+          pathlib.Path("AstryxClient.exe").write_bytes(launcher)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.72 AstryxCore-0.1.72.jar --target 11ac6a4aae26dfafecea1ee24d94b471cdbb23ca --latest=false --title "Astryx Forge 1.8.9 v0.1.72" --notes "Waypoint shortcuts respect module state. New lake artwork and menu control styling."
+          gh release create client-1.12.2-0.1.54 Astryx-Forge-1.12.2-0.1.54.jar --target 11ac6a4aae26dfafecea1ee24d94b471cdbb23ca --latest=false --title "Astryx Forge 1.12.2 v0.1.54" --notes "Waypoint shortcuts respect module state. New lake artwork and menu control styling."
+          gh release create client-1.21.11-0.1.45 Astryx-Forge-1.21.11-0.1.45.jar --target 11ac6a4aae26dfafecea1ee24d94b471cdbb23ca --latest=false --title "Astryx Forge 1.21.11 v0.1.45" --notes "Waypoint shortcuts respect module state. New lake artwork and menu control styling."
+          gh release create client-fabric-26.2-0.3.7 Astryx-Fabric-26.2-0.3.7.jar --target 11ac6a4aae26dfafecea1ee24d94b471cdbb23ca --latest=false --title "Astryx Fabric 26.2 v0.3.7" --notes "Redesigned world and server browsers, SkyBlock groups with dungeon tools and Bazaar estimates, item-style bed preview, improved waypoint shortcuts."
+          notes=$'Astryx 0.2.17\n\nCreate and switch isolated instances from Mods. Discover Lunar profiles, installed modpacks and local archives. Import packs across versions. Updated resize frame.'
+          gh release create launcher-0.2.17 AstryxClient.exe --target 11ac6a4aae26dfafecea1ee24d94b471cdbb23ca --latest --title "Astryx Launcher 0.2.17" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
