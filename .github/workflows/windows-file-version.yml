@@ -1,0 +1,28 @@
+name: Synchronise launcher Windows version
+on:
+  push:
+    branches: ['publish/windows-version-0215']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Align PE FileVersion and ProductVersion with assembly 0.2.15
+        shell: python
+        run: |
+          import hashlib, pathlib, struct, subprocess
+          exe = bytearray(subprocess.check_output(["curl","-fsSL","--retry","3","https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher-0.2.15/AstryxClient.exe"]))
+          if hashlib.sha256(exe).hexdigest() != "3d20d94933c8336aad4996d23289b355e90029e75338f0d8c2d03bfe8330debb": raise ValueError("original hash")
+          struct.pack_into("<IIII",exe,10064628,2,15<<16,2,15<<16)
+          for offset in [10064960,10065260,10065396]:
+              exe[offset:offset+12]="0.2.15".encode("utf-16le")
+          if hashlib.sha256(exe).hexdigest() != "efb6f06a39d3555be13dfef99c9a646dc24a681c40039c2f2c4fc3e82ec2a0aa": raise ValueError("output hash")
+          pathlib.Path("AstryxClient.exe").write_bytes(exe)
+      - name: Publish both verified Windows assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: unlisteddev/Astryx-Releases
+        run: |
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release upload launcher-0.2.15 AstryxClient.exe --clobber
