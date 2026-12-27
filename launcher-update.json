@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.17\n\nCreate and switch isolated instances from Mods. Discover Lunar profiles, installed modpacks and local archives. Import packs across versions. Updated resize frame.",
+  "body": "Astryx 0.2.18\n\nNew import chooser, clearer profiles, recoverable pack removal and borderless resizing. Mods > + Skyblocker installs Skyblocker 6.6.0 and Fabric Language Kotlin from Modrinth for Astryx Fabric 26.2.\n\nSkyblocker by the Skyblocker team, LGPL-3.0-only. https://modrinth.com/mod/skyblocker-liap",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 120820657,
-      "digest": "sha256:53992b0f63287267dab9fb052eb029501cadf86eacbad478ae215a18d235f568"
+      "size": 120827313,
+      "digest": "sha256:f6d064be76cc611f4a6f7403d98c1c2c40dc6e8560095817876a04b1041a1d66"
     }
   ]
 }
