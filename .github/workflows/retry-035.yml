@@ -1,0 +1,33 @@
+name: Publish Fabric 26.2 reconnect fix
+on:
+  push:
+    branches: ['publish/retry-035']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify Fabric binary
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for version, url, before, filename, after in [["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.4/Astryx-Fabric-26.2-0.3.4.jar","969a6ae933bcff368290b460eb9b629341d4686739d8df4001aeb91c0fab35c1","Astryx-Fabric-26.2-0.3.5.jar","520d2e18ae3ba9c7709d960b317329ada506794983db124a1d5b1ca90439adf4"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified clients
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create client-fabric-26.2-0.3.5 Astryx-Fabric-26.2-0.3.5.jar --target e26c8d1b51402b1827eb5b94f90bd869b72e11de --latest=false --title "Astryx Fabric 26.2 v0.3.5" --notes "Remember the connection target before login, including failed first connections. Enable Automatic reconnect in Reconnect Button settings. Leaving the disconnect screen cancels the retry."
