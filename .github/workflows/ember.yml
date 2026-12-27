@@ -1,0 +1,51 @@
+name: Publish Astryx 0.2.19 and four client updates
+on:
+  push:
+    branches: ['publish/launcher-0219-clients']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.73/AstryxCore-0.1.73.jar","a60be39e5717b6d1797e78b258d56b4c021a9b9a9ed1737b03381804345773e9","AstryxCore-0.1.74.jar","74ec84e7201ee69b3734e2d8e9d90a23a1c42a41bf7877867f078a8644723892"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.55/Astryx-Forge-1.12.2-0.1.55.jar","079297596b43ca5da54129056c2999fa7debb905b9d3ceb2952ab7d7d61f05ad","Astryx-Forge-1.12.2-0.1.56.jar","2e46a9b0095744b4c4be582c8f396f810189720e57587bf33cd93d94ba0871eb"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.46/Astryx-Forge-1.21.11-0.1.46.jar","7b4b71d05269d9d77633c9273fb398382e25fa1fb856c054d28340db60abf74b","Astryx-Forge-1.21.11-0.1.47.jar","9b5839ab2aabaf93acca2ce3ee1545af826077d783733c46aa70393127d3343d"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.9/Astryx-Fabric-26.2-0.3.9.jar","d23aba067018862fa5991c1d265c14205401143be4b9f05c128253e379a27065","Astryx-Fabric-26.2-0.3.10.jar","b012df8bb792cc70b5fc527bfae740e44f9b268748d64d31dc7d6206142da71e"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+          launcher = bytearray(subprocess.check_output(["curl", "-fsSL", "--retry", "3", "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe"]))
+          if hashlib.sha256(launcher).hexdigest() != "f6d064be76cc611f4a6f7403d98c1c2c40dc6e8560095817876a04b1041a1d66": raise ValueError("previous launcher")
+          del launcher[120144698:]
+          struct.pack_into("<q",launcher,8362352,120810496)
+          struct.pack_into("<IIII",launcher,10064628,2,19<<16,2,19<<16)
+          for offset in [10064960,10065260,10065396]:
+              launcher[offset:offset+12]="0.2.19".encode("utf-16le")
+          launcher.extend(gzip.decompress(pathlib.Path("dist/launcher.gz").read_bytes()))
+          if hashlib.sha256(launcher).hexdigest() != "9f524dc8cc1e8dee365c918ce424345e408b18636f56d1853a2f3403e6fff3af": raise ValueError("launcher")
+          pathlib.Path("AstryxClient.exe").write_bytes(launcher)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.74 AstryxCore-0.1.74.jar --target 8d42cd30d057355246fece7e1b427011b6f3b299 --latest=false --title "Astryx Forge 1.8.9 v0.1.74" --notes "Updated pause styling."
+          gh release create client-1.12.2-0.1.56 Astryx-Forge-1.12.2-0.1.56.jar --target 8d42cd30d057355246fece7e1b427011b6f3b299 --latest=false --title "Astryx Forge 1.12.2 v0.1.56" --notes "Updated pause styling. Corrected TAB centring."
+          gh release create client-1.21.11-0.1.47 Astryx-Forge-1.21.11-0.1.47.jar --target 8d42cd30d057355246fece7e1b427011b6f3b299 --latest=false --title "Astryx Forge 1.21.11 v0.1.47" --notes "Updated pause styling. Corrected TAB centring."
+          gh release create client-fabric-26.2-0.3.10 Astryx-Fabric-26.2-0.3.10.jar --target 8d42cd30d057355246fece7e1b427011b6f3b299 --latest=false --title "Astryx Fabric 26.2 v0.3.10" --notes "Native SkyBlock tools for dungeons, inventory, experiments and alerts replace the previous trackers and Bazaar. Updated pause, profile, world and server layouts. Centred TAB, cleaner cards and notifications, criticals on by default."
+          notes=$'Astryx 0.2.19\n\nOne Import menu for local files, profiles and archives. Cleaned up detected sources and removed the separate Skyblocker installer. Native SkyBlock tools are in Astryx Fabric 26.2.'
+          gh release create launcher-0.2.19 AstryxClient.exe --target 8d42cd30d057355246fece7e1b427011b6f3b299 --latest --title "Astryx Launcher 0.2.19" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
