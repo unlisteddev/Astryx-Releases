@@ -1,0 +1,47 @@
+name: Publish Astryx 0.2.15 and four client updates
+on:
+  push:
+    branches: ['publish/launcher-0215-clients']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.69/AstryxCore-0.1.69.jar","725abb2b03932447a5be33274d88d4caba4ee8dfc50597bed68a789c2dd4716d","AstryxCore-0.1.70.jar","7c7d5f1b1ecda8bf6c56f685f40eaf6ff7ca3067c17906b8da83907955cfa2da"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.51/Astryx-Forge-1.12.2-0.1.51.jar","a242583e4e41c8f009c4d022931b3013b4ec7d464a077478f03c87441904538b","Astryx-Forge-1.12.2-0.1.52.jar","27cd2cccb410f33daef9393ce15f01ed143806d31187d6b75955dec330f8fa75"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.42/Astryx-Forge-1.21.11-0.1.42.jar","5c80eb78eb7bd5f752b7770e4a5a52636d1f049e17cbf68337fcc5188ae2c68a","Astryx-Forge-1.21.11-0.1.43.jar","a2701c7d85da5ace3752a56fe2dc53d4323daf9bcf74e141395d92e7ccdfae09"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.3/Astryx-Fabric-26.2-0.3.3.jar","13f032af22492ad644e6ab45f8c8cdc0c7deb78be1b1c2c4378f598f2a10c57a","Astryx-Fabric-26.2-0.3.4.jar","969a6ae933bcff368290b460eb9b629341d4686739d8df4001aeb91c0fab35c1"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+          launcher = bytearray(subprocess.check_output(["curl", "-fsSL", "--retry", "3", "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe"]))
+          if hashlib.sha256(launcher).hexdigest() != "4fa4201d968cbf1cc420f416bec59f7e145472827e3b543c86cffb730161eb3f": raise ValueError("previous launcher")
+          struct.pack_into("<q",launcher,8362352,120784896)
+          launcher.extend(gzip.decompress(pathlib.Path("dist/launcher.gz").read_bytes()))
+          if hashlib.sha256(launcher).hexdigest() != "3d20d94933c8336aad4996d23289b355e90029e75338f0d8c2d03bfe8330debb": raise ValueError("launcher")
+          pathlib.Path("AstryxClient.exe").write_bytes(launcher)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.70 AstryxCore-0.1.70.jar --target ca8bc152d02fdf88287e4156728be0bb1ad78020 --latest=false --title "Astryx Forge 1.8.9 v0.1.70" --notes "New menu artwork and HUD controls, cleaner lookup messages, optional automatic reconnect, inventory resync handling and Hypixel alert presets."
+          gh release create client-1.12.2-0.1.52 Astryx-Forge-1.12.2-0.1.52.jar --target ca8bc152d02fdf88287e4156728be0bb1ad78020 --latest=false --title "Astryx Forge 1.12.2 v0.1.52" --notes "New menu artwork and HUD controls, cleaner lookup messages, optional automatic reconnect, inventory resync handling and Hypixel alert presets."
+          gh release create client-1.21.11-0.1.43 Astryx-Forge-1.21.11-0.1.43.jar --target ca8bc152d02fdf88287e4156728be0bb1ad78020 --latest=false --title "Astryx Forge 1.21.11 v0.1.43" --notes "New menu artwork and HUD controls, cleaner lookup messages, optional automatic reconnect, inventory resync handling and Hypixel alert presets."
+          gh release create client-fabric-26.2-0.3.4 Astryx-Fabric-26.2-0.3.4.jar --target ca8bc152d02fdf88287e4156728be0bb1ad78020 --latest=false --title "Astryx Fabric 26.2 v0.3.4" --notes "New menu artwork and HUD controls, cleaner lookup messages, optional automatic reconnect, inventory resync handling and Hypixel alert presets. Includes SkyBlock purse and island session HUDs. Use launcher 0.2.15 for bundled Fabric performance mods."
+          notes=$'Astryx 0.2.15\n\nNew launcher design, Discord presence switch, installed resource and shader packs, instance and modpack imports. Installs compatible Sodium, Lithium and FerriteCore builds for Astryx Fabric 26.2.'
+          gh release create launcher-0.2.15 AstryxClient.exe --target ca8bc152d02fdf88287e4156728be0bb1ad78020 --latest --title "Astryx Launcher 0.2.15" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
