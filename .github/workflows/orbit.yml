@@ -1,0 +1,40 @@
+name: Publish Astryx movement checks
+on:
+  push:
+    branches: ['publish/movement-083-065-056-0319']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11","26.2"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.82/AstryxCore-0.1.82.jar","d97e4e01701cb962a5df4c549975c18ad40517be5ecf58eea98c0523f2e6a5a1","AstryxCore-0.1.83.jar","f47b17705121cc3952a547dcd957e5c0faf595df9d21de74b7b2fda26dab88c2"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.64/Astryx-Forge-1.12.2-0.1.64.jar","0078a13d3604792ab6ab359cb0ac987c6165edf1cdde87fa9181f9b88cfdc50f","Astryx-Forge-1.12.2-0.1.65.jar","206ad457a5195c71ce9c379f0a8760e3734a972a1f14a659384a8089145a96ca"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.55/Astryx-Forge-1.21.11-0.1.55.jar","b6f3656e1536ae10711f287e741df5d4f93409f1de2e08d086710d88c3cc17ca","Astryx-Forge-1.21.11-0.1.56.jar","38d3a207e14be54454feb90c1f9fe2966eb06bf1cbf2a3c0533cffa9c6f52235"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.18/Astryx-Fabric-26.2-0.3.18.jar","3fada50ceb73b5d0efce170d9be23171f266c28fc7f041be89311f04d040a28e","Astryx-Fabric-26.2-0.3.19.jar","b3f6240007f8820104ee372acdd2bd546b3ab144f53d606657b9e2809b5bb724"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.83 AstryxCore-0.1.83.jar --target b35c3b3e6ececc255de3c404b41be12d5b4b7320 --latest=false --title "Astryx Forge 1.8.9 v0.1.83" --notes "Adds NoFall, Air Jump, High Jump and Fast Fall under Cheat Detector / Movement. NoFall looks for repeated hard landings without visible damage and allows for delayed updates. Flags are estimates. Disable NoFall on servers with custom fall damage."
+          gh release create client-1.12.2-0.1.65 Astryx-Forge-1.12.2-0.1.65.jar --target b35c3b3e6ececc255de3c404b41be12d5b4b7320 --latest=false --title "Astryx Forge 1.12.2 v0.1.65" --notes "Adds NoFall, Air Jump, High Jump and Fast Fall under Cheat Detector / Movement. NoFall looks for repeated hard landings without visible damage and allows for delayed updates. Flags are estimates. Disable NoFall on servers with custom fall damage."
+          gh release create client-1.21.11-0.1.56 Astryx-Forge-1.21.11-0.1.56.jar --target b35c3b3e6ececc255de3c404b41be12d5b4b7320 --latest=false --title "Astryx Forge 1.21.11 v0.1.56" --notes "Adds NoFall, Air Jump, High Jump and Fast Fall under Cheat Detector / Movement. NoFall looks for repeated hard landings without visible damage and allows for delayed updates. Flags are estimates. Disable NoFall on servers with custom fall damage."
+          gh release create client-fabric-26.2-0.3.19 Astryx-Fabric-26.2-0.3.19.jar --target b35c3b3e6ececc255de3c404b41be12d5b4b7320 --latest=false --title "Astryx Fabric 26.2 v0.3.19" --notes "Adds NoFall, Air Jump, High Jump and Fast Fall under Cheat Detector / Movement. NoFall looks for repeated hard landings without visible damage and allows for delayed updates. Flags are estimates. Disable NoFall on servers with custom fall damage."
