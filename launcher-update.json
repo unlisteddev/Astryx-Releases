@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.20\n\nNew graphite and mint theme, redesigned version picker, refreshed library and a shorter Import label. Updated clients for all four versions.",
+  "body": "Astryx 0.2.21\n\nChoose one of eight shared themes in Settings. Browse versions in a new release list with landscape previews. Updates for all four clients include party layout fixes and SkyBlock improvements.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 120830385,
-      "digest": "sha256:100686ba036100b47a366d76ecab03fce12e4cf1fbc95d59e3f01f0ac601c1f7"
+      "size": 120839601,
+      "digest": "sha256:50281ee4e2dadfe45d2f4526beed7c63c0b186d136d33e26f8ea3a4f733e763f"
     }
   ]
 }
