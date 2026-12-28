@@ -1,0 +1,40 @@
+name: Publish Astryx combat updates
+on:
+  push:
+    branches: ['publish/combat-081-063-054-0317']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11","26.2"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.80/AstryxCore-0.1.80.jar","3ff289834785f6dea14893f9fab65b3f9e40d8bc38b6efbffc22ce55df6d9918","AstryxCore-0.1.81.jar","5d67414b6bd9e41aee751946fd7af645aff6d3d81c4a6a689e5da1af10a7f462"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.62/Astryx-Forge-1.12.2-0.1.62.jar","6ce846ae3465aff1bb74346e0bdfc92c52cddb8e92e4c0a080e12cd84d680116","Astryx-Forge-1.12.2-0.1.63.jar","a15c01672f4a6e07e8919b037f843c0109a664e2d82abf6ee28c9907a55cb445"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.53/Astryx-Forge-1.21.11-0.1.53.jar","bda43b38111ea29a1d36798c3ae4448e557efba2da6540e1754abf5fc2daf840","Astryx-Forge-1.21.11-0.1.54.jar","539b80691f5e041347738e0a4eb3fa63d79746fdb9d83cdd222a91993314c258"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.16/Astryx-Fabric-26.2-0.3.16.jar","0a38691f04360394311ed2d192041b192ac93898ce730497ceb35c844a23066a","Astryx-Fabric-26.2-0.3.17.jar","58b39f0b0696c4f6638e36eb053c5f1e1c6b1bf494bba9dd46f153a954ec6035"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.81 AstryxCore-0.1.81.jar --target 8e306a32dee06bf7d5a98cd69e9fe82d9f755004 --latest=false --title "Astryx Forge 1.8.9 v0.1.81" --notes "Improved knockback detection and added Hitbox Expander under Fights. Flags are estimates based on client observations."
+          gh release create client-1.12.2-0.1.63 Astryx-Forge-1.12.2-0.1.63.jar --target 8e306a32dee06bf7d5a98cd69e9fe82d9f755004 --latest=false --title "Astryx Forge 1.12.2 v0.1.63" --notes "Improved knockback detection and added Hitbox Expander under Fights. Flags are estimates based on client observations."
+          gh release create client-1.21.11-0.1.54 Astryx-Forge-1.21.11-0.1.54.jar --target 8e306a32dee06bf7d5a98cd69e9fe82d9f755004 --latest=false --title "Astryx Forge 1.21.11 v0.1.54" --notes "Improved knockback detection and added Hitbox Expander under Fights. Flags are estimates based on client observations. Hit Color now reaches the raised pixels of 3D skins."
+          gh release create client-fabric-26.2-0.3.17 Astryx-Fabric-26.2-0.3.17.jar --target 8e306a32dee06bf7d5a98cd69e9fe82d9f755004 --latest=false --title "Astryx Fabric 26.2 v0.3.17" --notes "Improved knockback detection and added Hitbox Expander under Fights. Flags are estimates based on client observations. Hit Color now reaches the raised pixels of 3D skins."
