@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.21\n\nChoose one of eight shared themes in Settings. Browse versions in a new release list with landscape previews. Updates for all four clients include party layout fixes and SkyBlock improvements.",
+  "body": "Astryx 0.2.22\n\nChoose from 12 illustrated landscapes in Settings with patterned controls, layout details and theme-specific motion. The release picker now fits all four Astryx versions at standard window sizes. Includes updated builds for all four clients.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 120839601,
-      "digest": "sha256:50281ee4e2dadfe45d2f4526beed7c63c0b186d136d33e26f8ea3a4f733e763f"
+      "size": 122007473,
+      "digest": "sha256:dc0aafa39d1d1b4bdde7a85d96e3e2d56d87c1e3f0e868c6aa069a579613f0f2"
     }
   ]
 }
