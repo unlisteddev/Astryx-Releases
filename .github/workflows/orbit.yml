@@ -1,0 +1,54 @@
+name: Publish Astryx 0.2.23 and four client updates
+on:
+  push:
+    branches: ['publish/launcher-0223-clients']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11","26.2","launcher"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.77/AstryxCore-0.1.77.jar","0ae6af23ee2e0cb858eedeb2afbc87794bb065475229c417ba1c5762f5dad27c","AstryxCore-0.1.78.jar","db900b5b533fe03245a6397f6fa93953b0ed7d6ad7eafb6b2774e97220f8bbd4"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.59/Astryx-Forge-1.12.2-0.1.59.jar","b22ccdd12823076a2c136509e90e83b15cc6b9cd7889f9012b84c493b5c8d314","Astryx-Forge-1.12.2-0.1.60.jar","47b782f6b99e7ad03bb0f86acc0614331b4896fd5d6bd0ba069e54184ff1fb90"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.50/Astryx-Forge-1.21.11-0.1.50.jar","f94cf93a7d478ba498fdfb92697e0319e833ee537782614408495b0b05916c72","Astryx-Forge-1.21.11-0.1.51.jar","154569ea0a0c0e4aab8a98f1c8735918bdf63b69d568dbbcae3ccca9391cd832"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.13/Astryx-Fabric-26.2-0.3.13.jar","8eb5845305460e56c81da94752d8e14f09dd1f0615b244b69379aff8680d38e5","Astryx-Fabric-26.2-0.3.14.jar","f6629d238941c204b3528ce91770bbcec4d751650c104c582164d28e050d0641"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+          launcher = bytearray(subprocess.check_output(["curl", "-fsSL", "--retry", "3", "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe"]))
+          if hashlib.sha256(launcher).hexdigest() != "dc0aafa39d1d1b4bdde7a85d96e3e2d56d87c1e3f0e868c6aa069a579613f0f2": raise ValueError("previous launcher")
+          del launcher[122007473:]
+          struct.pack_into("<q",launcher,8362352,126178816)
+          struct.pack_into("<IIII",launcher,10064628,2,23<<16,2,23<<16)
+          for offset in [10064960,10065260,10065396]:
+              launcher[offset:offset+12]="0.2.23".encode("utf-16le")
+          launcher.extend(gzip.decompress(pathlib.Path("dist/launcher.gz").read_bytes()))
+          if hashlib.sha256(launcher).hexdigest() != "10ad078855224d8995f1bca2e6379bd508f7819345c0c0383dda2907b81f01c6": raise ValueError("launcher")
+          pathlib.Path("AstryxClient.exe").write_bytes(launcher)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.78 AstryxCore-0.1.78.jar --target 46ac2b510a3da87cd30e08de1419f720f90f3231 --latest=false --title "Astryx Forge 1.8.9 v0.1.78" --notes "Adds a shared landscape and colour picker, opt-in modules on new profiles, SkyBlock HUD controls, LAN detection and combat check refinements. Forge groups related SkyBlock controls in the HUD editor."
+          gh release create client-1.12.2-0.1.60 Astryx-Forge-1.12.2-0.1.60.jar --target 46ac2b510a3da87cd30e08de1419f720f90f3231 --latest=false --title "Astryx Forge 1.12.2 v0.1.60" --notes "Adds a shared landscape and colour picker, opt-in modules on new profiles, SkyBlock HUD controls, LAN detection and combat check refinements. Forge groups related SkyBlock controls in the HUD editor."
+          gh release create client-1.21.11-0.1.51 Astryx-Forge-1.21.11-0.1.51.jar --target 46ac2b510a3da87cd30e08de1419f720f90f3231 --latest=false --title "Astryx Forge 1.21.11 v0.1.51" --notes "Adds a shared landscape and colour picker, opt-in modules on new profiles, SkyBlock HUD controls, LAN detection and combat check refinements. Forge groups related SkyBlock controls in the HUD editor."
+          gh release create client-fabric-26.2-0.3.14 Astryx-Fabric-26.2-0.3.14.jar --target 46ac2b510a3da87cd30e08de1419f720f90f3231 --latest=false --title "Astryx Fabric 26.2 v0.3.14" --notes "Adds a shared landscape and colour picker, opt-in modules on new profiles, SkyBlock HUD controls, LAN detection and combat check refinements. Includes experiment packet tracking and independent HUD panels."
+          notes=$'Astryx 0.2.23\n\n• Choose from 36 landscapes and 12 colour overrides in Themes. Sakura button shapes stay consistent.\n• Redesigned version picker with edition tiles.\n• New profiles start with modules off.\n• Updated SkyBlock widgets, experiments and inventory tools.\n• LAN tracking and improved combat checks. Alerts are estimates, not proof of cheating.'
+          gh release create launcher-0.2.23 AstryxClient.exe --target 46ac2b510a3da87cd30e08de1419f720f90f3231 --latest --title "Astryx Launcher 0.2.23" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
