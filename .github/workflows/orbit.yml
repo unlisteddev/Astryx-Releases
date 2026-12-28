@@ -1,0 +1,40 @@
+name: Publish Astryx detector updates
+on:
+  push:
+    branches: ['publish/detector-range-082-064-055-0318']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11","26.2"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.81/AstryxCore-0.1.81.jar","5d67414b6bd9e41aee751946fd7af645aff6d3d81c4a6a689e5da1af10a7f462","AstryxCore-0.1.82.jar","d97e4e01701cb962a5df4c549975c18ad40517be5ecf58eea98c0523f2e6a5a1"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.63/Astryx-Forge-1.12.2-0.1.63.jar","a15c01672f4a6e07e8919b037f843c0109a664e2d82abf6ee28c9907a55cb445","Astryx-Forge-1.12.2-0.1.64.jar","0078a13d3604792ab6ab359cb0ac987c6165edf1cdde87fa9181f9b88cfdc50f"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.54/Astryx-Forge-1.21.11-0.1.54.jar","539b80691f5e041347738e0a4eb3fa63d79746fdb9d83cdd222a91993314c258","Astryx-Forge-1.21.11-0.1.55.jar","b6f3656e1536ae10711f287e741df5d4f93409f1de2e08d086710d88c3cc17ca"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.17/Astryx-Fabric-26.2-0.3.17.jar","58b39f0b0696c4f6638e36eb053c5f1e1c6b1bf494bba9dd46f153a954ec6035","Astryx-Fabric-26.2-0.3.18.jar","3fada50ceb73b5d0efce170d9be23171f266c28fc7f041be89311f04d040a28e"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.82 AstryxCore-0.1.82.jar --target 6e6202a0813233bcf3e45e0190f0ab0eed5c0898 --latest=false --title "Astryx Forge 1.8.9 v0.1.82" --notes "Removes the 64-block observer limit for Cheat Detector. Checks distant bridging in loaded terrain and follows targets through knockback for Hitbox Expander. Evidence depends on what the server sends and flags are estimates."
+          gh release create client-1.12.2-0.1.64 Astryx-Forge-1.12.2-0.1.64.jar --target 6e6202a0813233bcf3e45e0190f0ab0eed5c0898 --latest=false --title "Astryx Forge 1.12.2 v0.1.64" --notes "Removes the 64-block observer limit for Cheat Detector. Checks distant bridging in loaded terrain and follows targets through knockback for Hitbox Expander. Evidence depends on what the server sends and flags are estimates."
+          gh release create client-1.21.11-0.1.55 Astryx-Forge-1.21.11-0.1.55.jar --target 6e6202a0813233bcf3e45e0190f0ab0eed5c0898 --latest=false --title "Astryx Forge 1.21.11 v0.1.55" --notes "Removes the 64-block observer limit for Cheat Detector. Checks distant bridging in loaded terrain and follows targets through knockback for Hitbox Expander. Evidence depends on what the server sends and flags are estimates."
+          gh release create client-fabric-26.2-0.3.18 Astryx-Fabric-26.2-0.3.18.jar --target 6e6202a0813233bcf3e45e0190f0ab0eed5c0898 --latest=false --title "Astryx Fabric 26.2 v0.3.18" --notes "Removes the 64-block observer limit for Cheat Detector. Checks distant bridging in loaded terrain and follows targets through knockback for Hitbox Expander. Evidence depends on what the server sends and flags are estimates."
