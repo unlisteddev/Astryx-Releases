@@ -1,0 +1,54 @@
+name: Publish Astryx 0.2.25 and four client updates
+on:
+  push:
+    branches: ['publish/launcher-0225-clients']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11","26.2","launcher"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.79/AstryxCore-0.1.79.jar","65b93325a7ca6683b4fb6cdfddb54bf061f39f4befd87360584f811fa38dda24","AstryxCore-0.1.80.jar","3ff289834785f6dea14893f9fab65b3f9e40d8bc38b6efbffc22ce55df6d9918"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.61/Astryx-Forge-1.12.2-0.1.61.jar","1c29a70e8a4a7631ae0c7fac53fe15ccd1572d509e03cbf0a744ad857ddd48d4","Astryx-Forge-1.12.2-0.1.62.jar","6ce846ae3465aff1bb74346e0bdfc92c52cddb8e92e4c0a080e12cd84d680116"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.52/Astryx-Forge-1.21.11-0.1.52.jar","ee882cbbcfb2887c928e94aaa1fad49e6ff493d2f631b47b530b7770be04a569","Astryx-Forge-1.21.11-0.1.53.jar","bda43b38111ea29a1d36798c3ae4448e557efba2da6540e1754abf5fc2daf840"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.15/Astryx-Fabric-26.2-0.3.15.jar","10e637446478047f4a36d9d21f703ece0ab84b46e026195913d8a7e0730fb723","Astryx-Fabric-26.2-0.3.16.jar","0a38691f04360394311ed2d192041b192ac93898ce730497ceb35c844a23066a"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+          launcher = bytearray(subprocess.check_output(["curl", "-fsSL", "--retry", "3", "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe"]))
+          if hashlib.sha256(launcher).hexdigest() != "d95764079d0bbf4161572d702fd133bd3f0f4652fd1728a88da5cecba8cc3e6a": raise ValueError("previous launcher")
+          del launcher[133960625:]
+          struct.pack_into("<q",launcher,8362352,134489600)
+          struct.pack_into("<IIII",launcher,10064628,2,25<<16,2,25<<16)
+          for offset in [10064960,10065260,10065396]:
+              launcher[offset:offset+12]="0.2.25".encode("utf-16le")
+          launcher.extend(gzip.decompress(pathlib.Path("dist/launcher.gz").read_bytes()))
+          if hashlib.sha256(launcher).hexdigest() != "41f3d7b1c0ccaf7aedf41152b5c2f29362d5cc1589f2cb10b59f4c17cf653c82": raise ValueError("launcher")
+          pathlib.Path("AstryxClient.exe").write_bytes(launcher)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.80 AstryxCore-0.1.80.jar --target 7fb34bd6def38fa284591611ffff537a13de53d0 --latest=false --title "Astryx Forge 1.8.9 v0.1.80" --notes "Colour previews now show the actual panel hue for each variant. Iris previews as purple. Existing theme colours stay the same."
+          gh release create client-1.12.2-0.1.62 Astryx-Forge-1.12.2-0.1.62.jar --target 7fb34bd6def38fa284591611ffff537a13de53d0 --latest=false --title "Astryx Forge 1.12.2 v0.1.62" --notes "Colour previews now show the actual panel hue for each variant. Iris previews as purple. Existing theme colours stay the same."
+          gh release create client-1.21.11-0.1.53 Astryx-Forge-1.21.11-0.1.53.jar --target 7fb34bd6def38fa284591611ffff537a13de53d0 --latest=false --title "Astryx Forge 1.21.11 v0.1.53" --notes "Colour previews now show the actual panel hue for each variant. Iris previews as purple. Existing theme colours stay the same."
+          gh release create client-fabric-26.2-0.3.16 Astryx-Fabric-26.2-0.3.16.jar --target 7fb34bd6def38fa284591611ffff537a13de53d0 --latest=false --title "Astryx Fabric 26.2 v0.3.16" --notes "Colour previews now show the actual panel hue for each variant. Iris previews as purple. Existing theme colours stay the same."
+          notes=$'Astryx 0.2.25\n\n• Colour swatches now show the panel colour for every variant, including purple for Iris.\n• Original follows the selected scene. Your applied theme and saved colours stay the same.'
+          gh release create launcher-0.2.25 AstryxClient.exe --target 7fb34bd6def38fa284591611ffff537a13de53d0 --latest --title "Astryx Launcher 0.2.25" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
