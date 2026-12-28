@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.22\n\nChoose from 12 illustrated landscapes in Settings with patterned controls, layout details and theme-specific motion. The release picker now fits all four Astryx versions at standard window sizes. Includes updated builds for all four clients.",
+  "body": "Astryx 0.2.23\n\n• Choose from 36 landscapes and 12 colour overrides in Themes. Sakura button shapes stay consistent.\n• Redesigned version picker with edition tiles.\n• New profiles start with modules off.\n• Updated SkyBlock widgets, experiments and inventory tools.\n• LAN tracking and improved combat checks. Alerts are estimates, not proof of cheating.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 122007473,
-      "digest": "sha256:dc0aafa39d1d1b4bdde7a85d96e3e2d56d87c1e3f0e868c6aa069a579613f0f2"
+      "size": 126194609,
+      "digest": "sha256:10ad078855224d8995f1bca2e6379bd508f7819345c0c0383dda2907b81f01c6"
     }
   ]
 }
