@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.25\n\n• Colour swatches now show the panel colour for every variant, including purple for Iris.\n• Original follows the selected scene. Your applied theme and saved colours stay the same.",
+  "body": "Astryx 0.2.26\n\n• Fixes automatic updates for launchers that skipped 0.2.25 because it exceeded the download limit.\n• Removes superseded copies of bundled files. All scenes, colour previews and settings are retained.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 134505393,
-      "digest": "sha256:41f3d7b1c0ccaf7aedf41152b5c2f29362d5cc1589f2cb10b59f4c17cf653c82"
+      "size": 127894449,
+      "digest": "sha256:0525ee78ab23dfddddb61202d9ccf44cde4d8d403fd9a16498c63728150eb50c"
     }
   ]
 }
