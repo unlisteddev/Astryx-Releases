@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.24\n\n• Pick a scene and colour separately in Themes. Choose from 54 scenes and 48 colour presets or keep the original palette.\n• Each scene now has its own surface pattern. Sakura blossoms stay with Sakura.\n• The launcher version picker has illustrated covers, installed indicators and a searchable list for Forge and Fabric.",
+  "body": "Astryx 0.2.25\n\n• Colour swatches now show the panel colour for every variant, including purple for Iris.\n• Original follows the selected scene. Your applied theme and saved colours stay the same.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 133960625,
-      "digest": "sha256:d95764079d0bbf4161572d702fd133bd3f0f4652fd1728a88da5cecba8cc3e6a"
+      "size": 134505393,
+      "digest": "sha256:41f3d7b1c0ccaf7aedf41152b5c2f29362d5cc1589f2cb10b59f4c17cf653c82"
     }
   ]
 }
