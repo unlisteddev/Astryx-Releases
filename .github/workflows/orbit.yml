@@ -1,0 +1,49 @@
+name: Publish Astryx Launcher 0.2.26
+on:
+  push:
+    branches: ['publish/launcher-0226']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rebuild the compact launcher and verify both hashes
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          prev = subprocess.check_output(["curl.exe", "-fsSL", "--retry", "3", "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher-0.2.25/AstryxClient.exe"])
+          if hashlib.sha256(prev).hexdigest() != "41f3d7b1c0ccaf7aedf41152b5c2f29362d5cc1589f2cb10b59f4c17cf653c82": raise ValueError("previous launcher")
+          launcher = bytearray(prev[:120128905])
+          for start,end in [(126194609,126212746),(133960625,134009583),(126261268,133466068)]:
+              launcher.extend(prev[start:end])
+          launcher.extend(gzip.decompress(pathlib.Path("dist/launcher26.gz").read_bytes()))
+          struct.pack_into("<q",launcher,8362352,127878656)
+          struct.pack_into("<IIII",launcher,10064628,2,26<<16,2,26<<16)
+          for offset in [10064960,10065260,10065396]:
+              launcher[offset:offset+12]="0.2.26".encode("utf-16le")
+          if len(launcher)>134217728: raise ValueError("launcher too large for installed clients")
+          if hashlib.sha256(launcher).hexdigest() != "0525ee78ab23dfddddb61202d9ccf44cde4d8d403fd9a16498c63728150eb50c": raise ValueError("launcher")
+          pathlib.Path("AstryxClient.exe").write_bytes(launcher)
+      - name: Check the Windows version resource under the updater temporary filename
+        shell: pwsh
+        run: |
+          Copy-Item AstryxClient.exe AstryxClient.exe.astryx-update.exe.download
+          $path = (Resolve-Path AstryxClient.exe.astryx-update.exe.download).Path
+          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+          $version = [Version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart)
+          if ($version.ToString() -ne "0.2.26.0") { throw "Unexpected Windows version $version" }
+          Write-Output $version
+      - name: Release verified build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes=$'Astryx 0.2.26\n\n• Fixes automatic updates for launchers that skipped 0.2.25 because it exceeded the download limit.\n• Removes superseded copies of bundled files. All scenes, colour previews and settings are retained.'
+          gh release create launcher-0.2.26 AstryxClient.exe --target 4e618ad1743f4356848a74273b1f34f09b8ceb60 --latest --title "Astryx Launcher 0.2.26" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
