@@ -1,0 +1,39 @@
+name: Publish Astryx Forge module browser fixes
+on:
+  push:
+    branches: ['publish/browser-087-069-060']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify three Forge client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.86/AstryxCore-0.1.86.jar","4ea63ced64fba7c5ad9bac8c94c90fac60595cc6fded5a915a83c1dae95688d1","AstryxCore-0.1.87.jar","3082a7c6b33691baa3c4d33c3ab812494d5416516acc7e8d387308e71be4df33"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.68/Astryx-Forge-1.12.2-0.1.68.jar","c2ee7f951b09f952b73fa017be403b9a9e96ec2dde5289d53d8044f3e0ada01a","Astryx-Forge-1.12.2-0.1.69.jar","6973c97c6c37d158f94169bc72b392366f80c559451f2574e3e3598098f7f820"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.59/Astryx-Forge-1.21.11-0.1.59.jar","0b56a7b3adcbbf6431e1a441a518aa26290aed602b5c5751067b4500fe05c9f7","Astryx-Forge-1.21.11-0.1.60.jar","4f973264b24a15b8ba78d0142d3342cd291f075f4314ca1a020c357d111f219d"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.87 AstryxCore-0.1.87.jar --target 6a7abedb1b215d2fd14cf351c7eda2aeca5be9f0 --latest=false --title "Astryx Forge 1.8.9 v0.1.87" --notes "Fixes switch rendering including AutoWho. Aligns card details and ordering with 26.2. Replaces Quick Buy in the browser with a dedicated SkyBlock card. Enable SkyBlock to use inventory tools, terminals and experiments."
+          gh release create client-1.12.2-0.1.69 Astryx-Forge-1.12.2-0.1.69.jar --target 6a7abedb1b215d2fd14cf351c7eda2aeca5be9f0 --latest=false --title "Astryx Forge 1.12.2 v0.1.69" --notes "Fixes switch rendering including AutoWho. Aligns card details and ordering with 26.2. Replaces Quick Buy in the browser with a dedicated SkyBlock card. Enable SkyBlock to use inventory tools, terminals and experiments."
+          gh release create client-1.21.11-0.1.60 Astryx-Forge-1.21.11-0.1.60.jar --target 6a7abedb1b215d2fd14cf351c7eda2aeca5be9f0 --latest=false --title "Astryx Forge 1.21.11 v0.1.60" --notes "Fixes switch rendering including AutoWho. Aligns card details and ordering with 26.2. Replaces Quick Buy in the browser with a dedicated SkyBlock card. Enable SkyBlock to use inventory tools, terminals and experiments."
