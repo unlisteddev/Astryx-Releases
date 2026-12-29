@@ -1,0 +1,39 @@
+name: Publish Astryx Forge menus
+on:
+  push:
+    branches: ['publish/forge-menus-085-067-058']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all three client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.84/AstryxCore-0.1.84.jar","11f46651c3640a78093e60f45e53a223ed0d6560ab991c95ada2e57717f5abc5","AstryxCore-0.1.85.jar","c5618b99e1c39f419c865214cfaf2ec0b05e2c95fa270c864d14051a20cc15c9"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.66/Astryx-Forge-1.12.2-0.1.66.jar","d4c803b2fef00c32e844176ae765bdc9b7444515e86d318fa1c9b4d0fce6063b","Astryx-Forge-1.12.2-0.1.67.jar","36f58d2319dbb9ea1741912ac2f793938dbfb985464eb7dcea624aa1c4c2d48f"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.57/Astryx-Forge-1.21.11-0.1.57.jar","6c37d548df3e2ed88c5917142580b531fb25a8dc9d1bfaa3acd8022402fd4906","Astryx-Forge-1.21.11-0.1.58.jar","cdf4eaa0aa149b5275035055cbb7698685a981bf9d5d9b04964f670f00f1c1d3"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.85 AstryxCore-0.1.85.jar --target bf742ddf0ec90291b0566dfa43d3125be1a9e960 --latest=false --title "Astryx Forge 1.8.9 v0.1.85" --notes "Brings the Fabric 26.2 title layout, animated party lobby, world and multiplayer directories, pause styling, saved modules and theme gallery to Forge. Forge uses its own portrait renderer. Cosmetic previews can differ from Fabric."
+          gh release create client-1.12.2-0.1.67 Astryx-Forge-1.12.2-0.1.67.jar --target bf742ddf0ec90291b0566dfa43d3125be1a9e960 --latest=false --title "Astryx Forge 1.12.2 v0.1.67" --notes "Brings the Fabric 26.2 title layout, animated party lobby, world and multiplayer directories, pause styling, saved modules and theme gallery to Forge. Forge uses its own portrait renderer. Cosmetic previews can differ from Fabric."
+          gh release create client-1.21.11-0.1.58 Astryx-Forge-1.21.11-0.1.58.jar --target bf742ddf0ec90291b0566dfa43d3125be1a9e960 --latest=false --title "Astryx Forge 1.21.11 v0.1.58" --notes "Brings the Fabric 26.2 title layout, animated party lobby, world and multiplayer directories, pause styling, saved modules and theme gallery to Forge. Forge uses its own portrait renderer. Cosmetic previews can differ from Fabric."
