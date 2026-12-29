@@ -1,0 +1,40 @@
+name: Publish Astryx LAN and startup fixes
+on:
+  push:
+    branches: ['publish/lan-084-066-057-0320']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11","26.2"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.83/AstryxCore-0.1.83.jar","f47b17705121cc3952a547dcd957e5c0faf595df9d21de74b7b2fda26dab88c2","AstryxCore-0.1.84.jar","11f46651c3640a78093e60f45e53a223ed0d6560ab991c95ada2e57717f5abc5"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.65/Astryx-Forge-1.12.2-0.1.65.jar","206ad457a5195c71ce9c379f0a8760e3734a972a1f14a659384a8089145a96ca","Astryx-Forge-1.12.2-0.1.66.jar","d4c803b2fef00c32e844176ae765bdc9b7444515e86d318fa1c9b4d0fce6063b"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.56/Astryx-Forge-1.21.11-0.1.56.jar","38d3a207e14be54454feb90c1f9fe2966eb06bf1cbf2a3c0533cffa9c6f52235","Astryx-Forge-1.21.11-0.1.57.jar","6c37d548df3e2ed88c5917142580b531fb25a8dc9d1bfaa3acd8022402fd4906"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.19/Astryx-Fabric-26.2-0.3.19.jar","b3f6240007f8820104ee372acdd2bd546b3ab144f53d606657b9e2809b5bb724","Astryx-Fabric-26.2-0.3.20.jar","4b43cc6bd89eaf60f576e8d0a91ef1d84b613979fd06f514735633198d9a7d89"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.84 AstryxCore-0.1.84.jar --target da6f67c90264503de9e324cb7791b598e945a21f --latest=false --title "Astryx Forge 1.8.9 v0.1.84" --notes "Fixes the Forge startup VerifyError in ClientExtras. Corrects missed NoFall, Air Jump and High Jump alerts during consecutive jumps, uneven client ticks and repeated drops. Flags depend on visible movement and damage. Disable NoFall on servers with custom fall rules."
+          gh release create client-1.12.2-0.1.66 Astryx-Forge-1.12.2-0.1.66.jar --target da6f67c90264503de9e324cb7791b598e945a21f --latest=false --title "Astryx Forge 1.12.2 v0.1.66" --notes "Fixes the Forge startup VerifyError in ClientExtras. Corrects missed NoFall, Air Jump and High Jump alerts during consecutive jumps, uneven client ticks and repeated drops. Flags depend on visible movement and damage. Disable NoFall on servers with custom fall rules."
+          gh release create client-1.21.11-0.1.57 Astryx-Forge-1.21.11-0.1.57.jar --target da6f67c90264503de9e324cb7791b598e945a21f --latest=false --title "Astryx Forge 1.21.11 v0.1.57" --notes "Fixes the Forge startup VerifyError in ClientExtras. Corrects missed NoFall, Air Jump and High Jump alerts during consecutive jumps, uneven client ticks and repeated drops. Flags depend on visible movement and damage. Disable NoFall on servers with custom fall rules."
+          gh release create client-fabric-26.2-0.3.20 Astryx-Fabric-26.2-0.3.20.jar --target da6f67c90264503de9e324cb7791b598e945a21f --latest=false --title "Astryx Fabric 26.2 v0.3.20" --notes "Corrects missed NoFall, Air Jump and High Jump alerts during consecutive jumps, uneven client ticks and repeated drops. Flags depend on visible movement and damage. Disable NoFall on servers with custom fall rules."
