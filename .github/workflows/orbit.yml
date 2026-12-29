@@ -1,0 +1,40 @@
+name: Publish Astryx wardrobe and movement improvements
+on:
+  push:
+    branches: ['publish/wardrobe-086-068-059-0321']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify all four client binaries
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess
+          for key in ["1.8.9","1.12.2","1.21.11","26.2"]:
+              chunks = sorted(pathlib.Path("dist").glob(key+".gz.a?"))
+              pathlib.Path("dist",key+".gz").write_bytes(b"".join(p.read_bytes() for p in chunks))
+          for version, url, before, filename, after in [["1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.85/AstryxCore-0.1.85.jar","c5618b99e1c39f419c865214cfaf2ec0b05e2c95fa270c864d14051a20cc15c9","AstryxCore-0.1.86.jar","4ea63ced64fba7c5ad9bac8c94c90fac60595cc6fded5a915a83c1dae95688d1"],["1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.67/Astryx-Forge-1.12.2-0.1.67.jar","36f58d2319dbb9ea1741912ac2f793938dbfb985464eb7dcea624aa1c4c2d48f","Astryx-Forge-1.12.2-0.1.68.jar","c2ee7f951b09f952b73fa017be403b9a9e96ec2dde5289d53d8044f3e0ada01a"],["1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.21.11-0.1.58/Astryx-Forge-1.21.11-0.1.58.jar","cdf4eaa0aa149b5275035055cbb7698685a981bf9d5d9b04964f670f00f1c1d3","Astryx-Forge-1.21.11-0.1.59.jar","0b56a7b3adcbbf6431e1a441a518aa26290aed602b5c5751067b4500fe05c9f7"],["26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.20/Astryx-Fabric-26.2-0.3.20.jar","4b43cc6bd89eaf60f576e8d0a91ef1d84b613979fd06f514735633198d9a7d89","Astryx-Fabric-26.2-0.3.21.jar","72392c7e145aa34af63396b3607f97c9400d1371265ff64f1cea33f2ee550a25"]]:
+              original = subprocess.check_output(["curl", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != before: raise ValueError(version)
+              result = bytearray()
+              with gzip.open('dist/'+version+'.gz','rb') as stream:
+                  while header := stream.read(8):
+                      offset, count = struct.unpack('<II', header)
+                      result.extend(stream.read(count) if offset == 0xffffffff else original[offset:offset+count])
+              if hashlib.sha256(result).hexdigest() != after: raise ValueError(filename)
+              pathlib.Path(filename).write_bytes(result)
+              print(filename, after)
+      - name: Release verified builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.86 AstryxCore-0.1.86.jar --target 0625b8d4ebdc5bf37eb8d9ef51b3fa1028ee6e6e --latest=false --title "Astryx Forge 1.8.9 v0.1.86" --notes "Tightens Air Jump and Scaffold checks and filters eliminated players from the Bed Wars team overlay. Adds 26.2 wardrobe meshes, native nametags, profile icons and updated module and server menus."
+          gh release create client-1.12.2-0.1.68 Astryx-Forge-1.12.2-0.1.68.jar --target 0625b8d4ebdc5bf37eb8d9ef51b3fa1028ee6e6e --latest=false --title "Astryx Forge 1.12.2 v0.1.68" --notes "Tightens Air Jump and Scaffold checks and filters eliminated players from the Bed Wars team overlay. Adds 26.2 wardrobe meshes, native nametags, profile icons and updated module and server menus."
+          gh release create client-1.21.11-0.1.59 Astryx-Forge-1.21.11-0.1.59.jar --target 0625b8d4ebdc5bf37eb8d9ef51b3fa1028ee6e6e --latest=false --title "Astryx Forge 1.21.11 v0.1.59" --notes "Tightens Air Jump and Scaffold checks and filters eliminated players from the Bed Wars team overlay. Adds 26.2 wardrobe meshes, native nametags, profile icons and updated module and server menus."
+          gh release create client-fabric-26.2-0.3.21 Astryx-Fabric-26.2-0.3.21.jar --target 0625b8d4ebdc5bf37eb8d9ef51b3fa1028ee6e6e --latest=false --title "Astryx Fabric 26.2 v0.3.21" --notes "Tightens Air Jump and Scaffold checks and filters eliminated players from the Bed Wars team overlay."
