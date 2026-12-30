@@ -1,0 +1,51 @@
+name: Publish Astryx Fabric 1.21.11 and Launcher 0.2.27
+on:
+  push:
+    branches: ['publish/native-12111-027']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the tested builds
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess, io
+          for key,url,sha,output,target in [
+              ("client","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.21/Astryx-Fabric-26.2-0.3.21.jar","72392c7e145aa34af63396b3607f97c9400d1371265ff64f1cea33f2ee550a25","Astryx-Fabric-1.21.11-0.4.0.jar","44a6d11d79088769063a41aae6a94cf21c8c08750b2041152f09f87789bc8203"),
+              ("launcher","https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher-0.2.26/AstryxClient.exe","0525ee78ab23dfddddb61202d9ccf44cde4d8d403fd9a16498c63728150eb50c","AstryxClient.exe","a7a405eee1b7b680108cd0e7b15c149946cc0de763713c940e0e71f1e0272bdd")]:
+              original = subprocess.check_output(["curl.exe", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != sha: raise ValueError(url)
+              delta=b"".join(p.read_bytes() for p in sorted(pathlib.Path("dist/native121").glob(key+".*")))
+              result=bytearray()
+              with io.BytesIO(gzip.decompress(delta)) as stream:
+                  while head:=stream.read(8):
+                      pos,size=struct.unpack("<II",head)
+                      result.extend(stream.read(size) if pos==0xffffffff else original[pos:pos+size])
+              if hashlib.sha256(result).hexdigest()!=target:raise ValueError(output)
+              pathlib.Path(output).write_bytes(result)
+              print(output,target)
+      - name: Check the Windows version resource under the updater temporary filename
+        shell: pwsh
+        run: |
+          Copy-Item AstryxClient.exe AstryxClient.exe.astryx-update.exe.download
+          $path = (Resolve-Path AstryxClient.exe.astryx-update.exe.download).Path
+          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+          $version = [Version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart)
+          if ($version.ToString() -ne "0.2.27.0") { throw "Unexpected Windows version $version" }
+          Write-Output $version
+      - name: Release verified build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-fabric-1.21.11-0.4.0 Astryx-Fabric-1.21.11-0.4.0.jar --target 089eea887c1ff6a25e6f58923e1ec26679372d1d --latest=false --title "Astryx Fabric 1.21.11 v0.4.0" --notes "Native Fabric 1.21.11 with bundled Fabric API. Use Astryx Launcher 0.2.27 or later to install the five performance mods automatically. Uses a separate instance from Forge."
+          notes='Astryx 0.2.27 adds native Fabric 1.21.11 with Sodium, Lithium, FerriteCore, EntityCulling and ImmediatelyFast. Select Astryx Fabric 1.21.11 in the version picker. Existing Forge instances and saves stay separate.'
+          gh release create launcher-0.2.27 AstryxClient.exe --target 089eea887c1ff6a25e6f58923e1ec26679372d1d --latest --title "Astryx Launcher 0.2.27" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
