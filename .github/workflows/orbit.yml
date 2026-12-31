@@ -1,0 +1,60 @@
+name: Publish terrain, cosmetics and launcher updates
+on:
+  push:
+    branches: ['publish/terrain-029']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the tested builds
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess, io
+          def read(key):
+              return (pathlib.Path("dist/terrain29")/(key+".000")).read_bytes()
+          for key,url,sha,output,target in [
+              ("1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.88/AstryxCore-0.1.88.jar","e6edac87fabedc1b152ac519c36ad30c01b1cb7d1054665389e58be7dd1dcd8e","AstryxCore-0.1.89.jar","99278b080e0272f84edab8c97b03f19bd72b48dc14211a277bf4eaf1ad5cea69"),
+              ("1.12.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.70/Astryx-Forge-1.12.2-0.1.70.jar","2c727a37c4abe3432d9df20b35484ee716e8e689c6b7445a37842332b418cf17","Astryx-Forge-1.12.2-0.1.71.jar","1df34da3b35a31b5ee1c190035fb5f2bff29aac49afd02bbffe78acb5a9b4914"),
+              ("1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-1.21.11-0.4.1/Astryx-Fabric-1.21.11-0.4.1.jar","64e0653a34e02609debcbcfc9bd4ca73ed812c64503f0f179db228ae94f32763","Astryx-Fabric-1.21.11-0.4.2.jar","675d397a017f7a35525dbb954c020f585281e488cb1dc7b53bd16e9db5711724"),
+              ("26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.22/Astryx-Fabric-26.2-0.3.22.jar","0e649597a9c91488275c236e161a2432f9cf25940f5d54f63107363e051339c3","Astryx-Fabric-26.2-0.3.23.jar","2ac9bda618e21085b628339e02414c8decdddb40c9cfbf07771292075690ff1b"),
+              ("launcher","https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher-0.2.28/AstryxClient.exe","437f1ec02c8c23e17a9d961f33c6fd56a96c9462e4ea2120422a898a69f3462e","AstryxClient.exe","417dbaea452e78116a2dcd251f13e7e3267d062ec21b4bb8557e1196ecd1b18a")]:
+              original = subprocess.check_output(["curl.exe", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != sha: raise ValueError(url)
+              delta=read(key)
+              result=bytearray()
+              with io.BytesIO(gzip.decompress(delta)) as stream:
+                  while head:=stream.read(8):
+                      pos,size=struct.unpack("<II",head)
+                      result.extend(stream.read(size) if pos==0xffffffff else original[pos:pos+size])
+              if hashlib.sha256(result).hexdigest()!=target:raise ValueError(output)
+              pathlib.Path(output).write_bytes(result)
+              print(output,target)
+      - name: Check the Windows version resource under the updater temporary filename
+        shell: pwsh
+        run: |
+          Copy-Item AstryxClient.exe AstryxClient.exe.astryx-update.exe.download
+          $path = (Resolve-Path AstryxClient.exe.astryx-update.exe.download).Path
+          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+          $version = [Version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart)
+          if ($version.ToString() -ne "0.2.29.0") { throw "Unexpected Windows version $version" }
+          Write-Output $version
+      - name: Release verified build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          changes="Minimap can shrink to loaded terrain, with clearer underwater materials and elevation. Wavey Cloaks adds strength, speed, running lift and optional idle motion. Gamemode aliases /gms, /gmc, /gmsp and /gma support an optional username and require normal server permissions."
+          gh release create client-1.8.9-0.1.89 AstryxCore-0.1.89.jar --target 17a6501ca67de4d45c000fea67480fd65edd2846 --latest=false --title "Astryx 1.8.9 v0.1.89" --notes "$changes"
+          gh release create client-1.12.2-0.1.71 Astryx-Forge-1.12.2-0.1.71.jar --target 17a6501ca67de4d45c000fea67480fd65edd2846 --latest=false --title "Astryx 1.12.2 v0.1.71" --notes "$changes"
+          gh release create client-fabric-1.21.11-0.4.2 Astryx-Fabric-1.21.11-0.4.2.jar --target 17a6501ca67de4d45c000fea67480fd65edd2846 --latest=false --title "Astryx 1.21.11 v0.4.2" --notes "$changes SkyBlock uses the standard settings screen and the Waypoints tab follows your theme."
+          gh release create client-fabric-26.2-0.3.23 Astryx-Fabric-26.2-0.3.23.jar --target 17a6501ca67de4d45c000fea67480fd65edd2846 --latest=false --title "Astryx Fabric 26.2 v0.3.23" --notes "$changes SkyBlock uses the standard settings screen and the Waypoints tab follows your theme."
+          notes="Astryx 0.2.29 shows Fabric above 1.21.11 in the version picker. The version name remains Astryx 1.21.11."
+          gh release create launcher-0.2.29 AstryxClient.exe --target 17a6501ca67de4d45c000fea67480fd65edd2846 --latest --title "Astryx Launcher 0.2.29" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
