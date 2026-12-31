@@ -12,13 +12,12 @@ Astryx is a free, custom Minecraft: Java Edition client with its own standalone 
 | --- | --- | --- |
 | **1.8.9** | Forge | Classic PvP and Bed Wars |
 | **1.12.2** | Forge | Legacy modded Minecraft and multiplayer |
-| **1.21.11** | Forge + compatible Fabric mods | Modern survival, SMPs and modded gameplay |
+| **1.21.11** | Fabric | Modern survival, SMPs and modded gameplay |
+| **26.2** | Fabric | Modern multiplayer and survival |
 
-### Forge and Fabric together on 1.21.11
+### Moving to Fabric on 1.21.11
 
-Astryx 1.21.11 includes a compatibility layer that allows compatible Fabric mods to run alongside Forge mods in the same game instance. You don't need to switch between separate Forge and Fabric profiles just to use compatible mods from both ecosystems.
-
-The built-in launcher mod browser brings Forge and Fabric results together for 1.21.11, including when searching for mods through Modrinth. Not every Fabric mod is guaranteed to work through a compatibility layer; individual dependencies and mod conflicts can still affect compatibility.
+Select **Astryx 1.21.11** in launcher 0.2.28 or newer. The launcher installs Sodium, Lithium, FerriteCore, EntityCulling and ImmediatelyFast automatically. The former Astryx Forge 1.21.11 instance is no longer listed. Its saves and mods stay in their original folder. Use Fabric builds of your mods in the new instance.
 
 ## Featured modules
 
@@ -79,7 +78,7 @@ The standalone Windows launcher handles game installation, client updates and mo
 
 - Install and switch between supported Astryx versions.
 - Browse compatible mods through Modrinth or import your own.
-- Browse Forge and Fabric mods together on Astryx 1.21.11.
+- Browse Fabric mods for Astryx 1.21.11 and 26.2.
 - Manage game profiles and memory allocation.
 - Sign in using your Microsoft account.
 - Receive client and launcher updates.

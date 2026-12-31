@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.26\n\n• Fixes automatic updates for launchers that skipped 0.2.25 because it exceeded the download limit.\n• Removes superseded copies of bundled files. All scenes, colour previews and settings are retained.",
+  "body": "Astryx 0.2.28 lists Astryx releases in ascending Minecraft version order. Astryx 1.21.11 is now Fabric only. Existing Forge instance files are left untouched. Larger waypoint beacons, minimap names and icons, stronger terrain shading, visible seafloor and a 256-block radius option. Compact waypoint list with coordinate copying, improved pause layout editing, and larger emoji-only chat messages.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 127894449,
-      "digest": "sha256:0525ee78ab23dfddddb61202d9ccf44cde4d8d403fd9a16498c63728150eb50c"
+      "size": 127896497,
+      "digest": "sha256:437f1ec02c8c23e17a9d961f33c6fd56a96c9462e4ea2120422a898a69f3462e"
     }
   ]
 }
