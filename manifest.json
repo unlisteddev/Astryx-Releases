@@ -7,8 +7,8 @@
       "name": "Astryx 1.8.9",
       "minecraftVersion": "1.8.9",
       "forgeProfile": "1.8.9-forge1.8.9-11.15.1.2318-1.8.9",
-      "coreJarUrl": "https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.89/AstryxCore-0.1.89.jar",
-      "coreJarSha256": "99278B080E0272F84EDAB8C97B03F19BD72B48DC14211A277BF4EAF1AD5CEA69"
+      "coreJarUrl": "https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.90/AstryxCore-0.1.90.jar",
+      "coreJarSha256": "BEFAC28E6DEC639176A3B5FB5B3790182103EBF3FCB8F7D7085F795E1F9B356D"
     },
     {
       "id": "astryx-forge-1.12.2",
