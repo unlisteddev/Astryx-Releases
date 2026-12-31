@@ -1,0 +1,61 @@
+name: Publish Astryx maps and layout update
+on:
+  push:
+    branches: ['publish/waypoints-028']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the tested builds
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess, io
+          def read(key):
+              return b"".join(p.read_bytes() for p in sorted(pathlib.Path("dist/maps28").glob(key+".*")))
+          for key,url,sha,output,target in [
+              ("mc189","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.87/AstryxCore-0.1.87.jar","3082a7c6b33691baa3c4d33c3ab812494d5416516acc7e8d387308e71be4df33","AstryxCore-0.1.88.jar","e6edac87fabedc1b152ac519c36ad30c01b1cb7d1054665389e58be7dd1dcd8e"),
+              ("mc112","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.12.2-0.1.69/Astryx-Forge-1.12.2-0.1.69.jar","6973c97c6c37d158f94169bc72b392366f80c559451f2574e3e3598098f7f820","Astryx-Forge-1.12.2-0.1.70.jar","2c727a37c4abe3432d9df20b35484ee716e8e689c6b7445a37842332b418cf17"),
+              ("mc262","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.21/Astryx-Fabric-26.2-0.3.21.jar","72392c7e145aa34af63396b3607f97c9400d1371265ff64f1cea33f2ee550a25","Astryx-Fabric-26.2-0.3.22.jar","0e649597a9c91488275c236e161a2432f9cf25940f5d54f63107363e051339c3"),
+              ("mc121","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-1.21.11-0.4.0/Astryx-Fabric-1.21.11-0.4.0.jar","44a6d11d79088769063a41aae6a94cf21c8c08750b2041152f09f87789bc8203","Astryx-Fabric-1.21.11-0.4.1.jar","64e0653a34e02609debcbcfc9bd4ca73ed812c64503f0f179db228ae94f32763"),
+              ("launcher","https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher-0.2.27/AstryxClient.exe","a7a405eee1b7b680108cd0e7b15c149946cc0de763713c940e0e71f1e0272bdd","AstryxClient.exe","437f1ec02c8c23e17a9d961f33c6fd56a96c9462e4ea2120422a898a69f3462e")]:
+              original = subprocess.check_output(["curl.exe", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != sha: raise ValueError(url)
+              if key!="launcher": original+=read("chat")
+              delta=read(key)
+              result=bytearray()
+              with io.BytesIO(gzip.decompress(delta)) as stream:
+                  while head:=stream.read(8):
+                      pos,size=struct.unpack("<II",head)
+                      result.extend(stream.read(size) if pos==0xffffffff else original[pos:pos+size])
+              if hashlib.sha256(result).hexdigest()!=target:raise ValueError(output)
+              pathlib.Path(output).write_bytes(result)
+              print(output,target)
+      - name: Check the Windows version resource under the updater temporary filename
+        shell: pwsh
+        run: |
+          Copy-Item AstryxClient.exe AstryxClient.exe.astryx-update.exe.download
+          $path = (Resolve-Path AstryxClient.exe.astryx-update.exe.download).Path
+          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+          $version = [Version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart)
+          if ($version.ToString() -ne "0.2.28.0") { throw "Unexpected Windows version $version" }
+          Write-Output $version
+      - name: Release verified build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          changes='Larger waypoint beacons, minimap names and icons, stronger terrain shading, visible seafloor and a 256-block radius option. Compact waypoint list with coordinate copying, improved pause layout editing, and larger emoji-only chat messages.'
+          gh release create client-1.8.9-0.1.88 AstryxCore-0.1.88.jar --target a09cb517b0a77bae52a2030f2dd5567ce5d4f99c --latest=false --title "Astryx 1.8.9 v0.1.88" --notes "$changes"
+          gh release create client-1.12.2-0.1.70 Astryx-Forge-1.12.2-0.1.70.jar --target a09cb517b0a77bae52a2030f2dd5567ce5d4f99c --latest=false --title "Astryx 1.12.2 v0.1.70" --notes "$changes"
+          gh release create client-fabric-26.2-0.3.22 Astryx-Fabric-26.2-0.3.22.jar --target a09cb517b0a77bae52a2030f2dd5567ce5d4f99c --latest=false --title "Astryx Fabric 26.2 v0.3.22" --notes "$changes"
+          gh release create client-fabric-1.21.11-0.4.1 Astryx-Fabric-1.21.11-0.4.1.jar --target a09cb517b0a77bae52a2030f2dd5567ce5d4f99c --latest=false --title "Astryx 1.21.11 v0.4.1" --notes "$changes Fixes FOV Changer shrinking the first-person hand."
+          notes="Astryx 0.2.28 lists Astryx releases in ascending Minecraft version order. Astryx 1.21.11 is now Fabric only. Existing Forge instance files are left untouched. $changes"
+          gh release create launcher-0.2.28 AstryxClient.exe --target a09cb517b0a77bae52a2030f2dd5567ce5d4f99c --latest --title "Astryx Launcher 0.2.28" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
