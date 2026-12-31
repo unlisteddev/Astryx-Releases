@@ -1,0 +1,57 @@
+name: Publish pack browser, SkyBlock settings and living entity tint
+on:
+  push:
+    branches: ['publish/packs-030']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the tested builds
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess, io
+          def read(key):
+              return (pathlib.Path("dist/packs30")/(key+".000")).read_bytes()
+          for key,url,sha,output,target in [
+              ("1.8.9","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-1.8.9-0.1.89/AstryxCore-0.1.89.jar","99278b080e0272f84edab8c97b03f19bd72b48dc14211a277bf4eaf1ad5cea69","AstryxCore-0.1.90.jar","befac28e6dec639176a3b5fb5b3790182103ebf3fcb8f7d7085f795e1f9b356d"),
+              ("1.21.11","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-1.21.11-0.4.2/Astryx-Fabric-1.21.11-0.4.2.jar","675d397a017f7a35525dbb954c020f585281e488cb1dc7b53bd16e9db5711724","Astryx-Fabric-1.21.11-0.4.3.jar","7c859e9e2838c694c3fce508a76f6609ca814d1844150a9a942168694f7a4242"),
+              ("26.2","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-26.2-0.3.23/Astryx-Fabric-26.2-0.3.23.jar","2ac9bda618e21085b628339e02414c8decdddb40c9cfbf07771292075690ff1b","Astryx-Fabric-26.2-0.3.24.jar","0bdf3da7192a5cac859b7801dd29a8293fb824163655cfd8629779c5e181d1ba"),
+              ("launcher","https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher-0.2.29/AstryxClient.exe","417dbaea452e78116a2dcd251f13e7e3267d062ec21b4bb8557e1196ecd1b18a","AstryxClient.exe","8168ccab0998911b414e4dd497b8f66c7a97a769de6c0ca565164c59dc077a54")]:
+              original = subprocess.check_output(["curl.exe", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != sha: raise ValueError(url)
+              delta=read(key)
+              result=bytearray()
+              with io.BytesIO(gzip.decompress(delta)) as stream:
+                  while head:=stream.read(8):
+                      pos,size=struct.unpack("<II",head)
+                      result.extend(stream.read(size) if pos==0xffffffff else original[pos:pos+size])
+              if hashlib.sha256(result).hexdigest()!=target:raise ValueError(output)
+              pathlib.Path(output).write_bytes(result)
+              print(output,target)
+      - name: Check the Windows version resource under the updater temporary filename
+        shell: pwsh
+        run: |
+          Copy-Item AstryxClient.exe AstryxClient.exe.astryx-update.exe.download
+          $path = (Resolve-Path AstryxClient.exe.astryx-update.exe.download).Path
+          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+          $version = [Version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart)
+          if ($version.ToString() -ne "0.2.30.0") { throw "Unexpected Windows version $version" }
+          Write-Output $version
+      - name: Release verified build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-1.8.9-0.1.90 AstryxCore-0.1.90.jar --target 1d0924c9f02aca6b8c63d9b1a4e75e085bf77554 --latest=false --title "Astryx 1.8.9 v0.1.90" --notes "Hit Color now includes damaged living mobs."
+          gh release create client-fabric-1.21.11-0.4.3 Astryx-Fabric-1.21.11-0.4.3.jar --target 1d0924c9f02aca6b8c63d9b1a4e75e085bf77554 --latest=false --title "Astryx 1.21.11 v0.4.3" --notes "Hit Color now includes damaged living mobs. SkyBlock overlays use regular per-module settings from the HUD editor and the Experiments and HUD tabs."
+          gh release create client-fabric-26.2-0.3.24 Astryx-Fabric-26.2-0.3.24.jar --target 1d0924c9f02aca6b8c63d9b1a4e75e085bf77554 --latest=false --title "Astryx 26.2 v0.3.24" --notes "Hit Color now includes damaged living mobs. SkyBlock overlays use regular per-module settings from the HUD editor and the Experiments and HUD tabs."
+          notes="Astryx 0.2.30 adds Modrinth browsing for resource packs and shaders. Search by name, preview screenshots, sort results and install packs for the selected Minecraft version and profile."
+          gh release create launcher-0.2.30 AstryxClient.exe --target 1d0924c9f02aca6b8c63d9b1a4e75e085bf77554 --latest --title "Astryx Launcher 0.2.30" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
