@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.31 adds Minecraft 1.18.2 Fabric with a separate instance, custom version artwork and automatic installation of Sodium, Lithium, FerriteCore and Entity Culling.",
+  "body": "Astryx 0.2.32 adds Minecraft 1.16.5 Fabric with a separate instance, custom version artwork and automatic installation of Sodium, Lithium, FerriteCore and Entity Culling.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 127932849,
-      "digest": "sha256:54d088055c25be97ac5a0cf4d95e920ce4f792020b9068b711642a5e38c55fcb"
+      "size": 127937457,
+      "digest": "sha256:d2420857f8b2eac07760b08b69636f3991b1ae7cae144ee79595ece5814eface"
     }
   ]
 }
