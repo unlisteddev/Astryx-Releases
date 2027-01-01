@@ -1,0 +1,34 @@
+name: Publish Astryx Fabric 1.18.2 v0.1.1
+on:
+  push:
+    branches: ['publish/fabric-1182-011']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruct tested jar and check both digests
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess, io
+          original=subprocess.check_output(["curl","-fsSL","--retry","3","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-1.18.2-0.1.0/Astryx-Fabric-1.18.2-0.1.0.jar"])
+          if hashlib.sha256(original).hexdigest()!="360820c2156a6a62c6cf4b017e45d5f5a891e96a88cbab7f9122b6196d5d80b0": raise ValueError("base jar")
+          result=bytearray()
+          with io.BytesIO(gzip.decompress(pathlib.Path("dist/fabric1182-011/client.gz").read_bytes())) as stream:
+              while head:=stream.read(8):
+                  pos,size=struct.unpack("<II",head)
+                  result.extend(stream.read(size) if pos==0xffffffff else original[pos:pos+size])
+          if hashlib.sha256(result).hexdigest()!="df2a831ef3be96c08898aa68832740958b8c39a94bc9aa3e860888f5bbaac6df": raise ValueError("output jar")
+          pathlib.Path("Astryx-Fabric-1.18.2-0.1.1.jar").write_bytes(result)
+      - name: Publish client without changing launcher latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create client-fabric-1.18.2-0.1.1 Astryx-Fabric-1.18.2-0.1.1.jar
+          --target 2a40716010103aa041948952a6ed880ac5be80d9 --latest=false
+          --title "Astryx 1.18.2 Fabric v0.1.1"
+          --notes "Corrected lobby skin lighting and slim arms, removed extra paws from Cat, Fox and Panda Pocket Pals, centred Modules and other button labels, and brought the singleplayer and multiplayer screens in line with 26.2."
