@@ -1,5 +1,13 @@
 [
   {
+    "id": "astryx-fabric-1.18.2",
+    "name": "Astryx 1.18.2",
+    "minecraftVersion": "1.18.2",
+    "forgeProfile": "fabric-loader-0.20.1-1.18.2",
+    "coreJarUrl": "https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-1.18.2-0.1.0/Astryx-Fabric-1.18.2-0.1.0.jar",
+    "coreJarSha256": "360820C2156A6A62C6CF4B017E45D5F5A891E96A88CBAB7F9122B6196D5D80B0"
+  },
+  {
     "id": "astryx-fabric-1.21.11",
     "name": "Astryx 1.21.11",
     "minecraftVersion": "1.21.11",

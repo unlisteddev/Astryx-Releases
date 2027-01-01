@@ -1,11 +1,11 @@
 {
-  "body": "Astryx 0.2.30 adds Modrinth browsing for resource packs and shaders. Search by name, preview screenshots, sort results and install packs for the selected Minecraft version and profile.",
+  "body": "Astryx 0.2.31 adds Minecraft 1.18.2 Fabric with a separate instance, custom version artwork and automatic installation of Sodium, Lithium, FerriteCore and Entity Culling.",
   "assets": [
     {
       "name": "AstryxClient.exe",
       "browser_download_url": "https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher/AstryxClient.exe",
-      "size": 127926705,
-      "digest": "sha256:8168ccab0998911b414e4dd497b8f66c7a97a769de6c0ca565164c59dc077a54"
+      "size": 127932849,
+      "digest": "sha256:54d088055c25be97ac5a0cf4d95e920ce4f792020b9068b711642a5e38c55fcb"
     }
   ]
 }
