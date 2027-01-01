@@ -1,0 +1,57 @@
+name: Publish Astryx Fabric 1.16.5 and launcher 0.2.32
+on:
+  push:
+    branches: ['publish/fabric-1165']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the tested builds
+        shell: python
+        run: |
+          import gzip, hashlib, pathlib, struct, subprocess, io
+          def read(key):
+              return b''.join(p.read_bytes() for p in sorted(pathlib.Path("dist/fabric1165").glob(key+".*")))
+          for key,url,sha,output,target in [
+              ("client","https://github.com/unlisteddev/Astryx-Releases/releases/download/client-fabric-1.18.2-0.1.1/Astryx-Fabric-1.18.2-0.1.1.jar","df2a831ef3be96c08898aa68832740958b8c39a94bc9aa3e860888f5bbaac6df","Astryx-Fabric-1.16.5-0.1.0.jar","3e93cce24df9885d3d6fee966c77ec0b13f590b05cc75f95bee777a7f673773e"),
+              ("launcher","https://github.com/unlisteddev/Astryx-Releases/releases/download/launcher-0.2.31/AstryxClient.exe","54d088055c25be97ac5a0cf4d95e920ce4f792020b9068b711642a5e38c55fcb","AstryxClient.exe","d2420857f8b2eac07760b08b69636f3991b1ae7cae144ee79595ece5814eface")]:
+              original = subprocess.check_output(["curl.exe", "-fsSL", "--retry", "3", url])
+              if hashlib.sha256(original).hexdigest() != sha: raise ValueError(url)
+              if key=="client":
+                  api=subprocess.check_output(["curl.exe","-fsSL","--retry","3","https://cdn.modrinth.com/data/P7dR8mSH/versions/0.42.0%2B1.16/fabric-api-0.42.0%2B1.16.jar"])
+                  if hashlib.sha256(api).hexdigest()!="3df8dd503f35aa0ac9fab8ad9f9a369fdfd0b1ab544af19a3d626d948fb4586c":raise ValueError("Fabric API")
+                  original+=api
+              delta=read(key)
+              result=bytearray()
+              with io.BytesIO(gzip.decompress(delta)) as stream:
+                  while head:=stream.read(8):
+                      pos,size=struct.unpack("<II",head)
+                      result.extend(stream.read(size) if pos==0xffffffff else original[pos:pos+size])
+              if hashlib.sha256(result).hexdigest()!=target:raise ValueError(output)
+              pathlib.Path(output).write_bytes(result)
+              print(output,target)
+      - name: Check the Windows version resource under the updater temporary filename
+        shell: pwsh
+        run: |
+          Copy-Item AstryxClient.exe AstryxClient.exe.astryx-update.exe.download
+          $path = (Resolve-Path AstryxClient.exe.astryx-update.exe.download).Path
+          $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+          $version = [Version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart)
+          if ($version.ToString() -ne "0.2.32.0") { throw "Unexpected Windows version $version" }
+          Write-Output $version
+      - name: Release verified build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create client-fabric-1.16.5-0.1.0 Astryx-Fabric-1.16.5-0.1.0.jar --target c8860a10d37a369fbc46393c911f238213e86d5d --latest=false --title "Astryx 1.16.5 Fabric v0.1.0" --notes "First 1.16.5 Fabric release of Astryx. Requires Java 17 and Fabric Loader 0.20.1. Fabric API 0.42.0+1.16 is included. Use the launcher for automatic installation and the performance mods."
+          notes="Astryx 0.2.32 adds Minecraft 1.16.5 Fabric with a separate instance, custom version artwork and automatic installation of Sodium, Lithium, FerriteCore and Entity Culling."
+          gh release create launcher-0.2.32 AstryxClient.exe --target c8860a10d37a369fbc46393c911f238213e86d5d --latest --title "Astryx Launcher 0.2.32" --notes "$notes"
+          gh release upload launcher AstryxClient.exe --clobber
+          gh release edit launcher --notes "$notes"
